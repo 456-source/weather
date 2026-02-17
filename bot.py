@@ -1,20 +1,29 @@
+import os
 import requests
 import statistics
 from datetime import datetime, timedelta
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from aiogram import Bot, Dispatcher
 import asyncio
-import config
 
-BOT_TOKEN = config.TELEGRAM_BOT_TOKEN
-CHANNELS = config.CHANNELS
+# Получаем переменные из Railway
+BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
+CHANNELS = os.getenv("CHANNELS")
+
+if not BOT_TOKEN:
+    raise ValueError("TELEGRAM_BOT_TOKEN не найден в переменных окружения")
+
+if not CHANNELS:
+    raise ValueError("CHANNELS не найден в переменных окружения")
+
+CHANNELS = CHANNELS.split(",")
 
 LAT = 56.6344
 LON = 47.8998
 
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
-scheduler = AsyncIOScheduler()
+scheduler = AsyncIOScheduler(timezone="Europe/Moscow")
 
 
 WEATHER_CODES = {
@@ -57,8 +66,7 @@ def format_weather(day_offset=0):
     winds = data["hourly"]["windspeed_10m"]
     codes = data["hourly"]["weathercode"]
 
-    today = datetime.now().date() + timedelta(days=day_offset)
-
+    target_date = datetime.now().date() + timedelta(days=day_offset)
     target_hours = [9, 12, 15, 18, 21]
 
     text = ""
@@ -67,13 +75,13 @@ def format_weather(day_offset=0):
     all_desc = []
 
     if day_offset == 0:
-        text += "Сегодня в Йошкар-Оле погода следующая:\n\n"
+        text += "Сегодня в Йошкар-Оле погода следующая:\n"
     else:
-        text += "🌦Завтра в Йошкар-Оле погода будет следующая:\n\n"
+        text += "Завтра в Йошкар-Оле погода будет следующая:\n"
 
     for i, time_str in enumerate(times):
         dt = datetime.fromisoformat(time_str)
-        if dt.date() == today and dt.hour in target_hours:
+        if dt.date() == target_date and dt.hour in target_hours:
             temp = temps[i]
             wind = winds[i]
             code = codes[i]
@@ -83,7 +91,7 @@ def format_weather(day_offset=0):
             all_winds.append(wind)
             all_desc.append(desc)
 
-            text += f"🕛{dt.hour}.00: {temp}°C, ветер:{wind} м/с, {desc}\n"
+            text += f"{dt.hour}.00 - {temp}°C, ветер {wind} м/с, {desc}\n"
 
     if all_temps:
         avg_temp = round(statistics.mean(all_temps), 1)
@@ -91,10 +99,9 @@ def format_weather(day_offset=0):
         common_desc = max(set(all_desc), key=all_desc.count)
 
         text += (
-            f"\n🌦Общее состояние: {common_desc}\n\n"
-            f"🌡Средняя температура: {avg_temp}°C\n\n"
-            f"💨Средняя скорость ветра: {avg_wind} м/с\n\n"
-            f"✅ Данные берутся с Open-Meteo"
+            f"\nОбщее состояние: {common_desc}\n"
+            f"Средняя температура: {avg_temp}°C\n"
+            f"Средняя скорость ветра: {avg_wind} м/с"
         )
 
     return text
@@ -103,18 +110,18 @@ def format_weather(day_offset=0):
 async def send_today_weather():
     text = format_weather(day_offset=0)
     for channel in CHANNELS:
-        await bot.send_message(chat_id=channel, text=text)
+        await bot.send_message(chat_id=channel.strip(), text=text)
 
 
 async def send_tomorrow_weather():
     text = format_weather(day_offset=1)
     for channel in CHANNELS:
-        await bot.send_message(chat_id=channel, text=text)
+        await bot.send_message(chat_id=channel.strip(), text=text)
 
 
 async def main():
-    scheduler.add_job(send_today_weather, "cron", hour=8, minute=00)
-    scheduler.add_job(send_tomorrow_weather, "cron", hour=21, minute=00)
+    scheduler.add_job(send_today_weather, "cron", hour=7, minute=0)
+    scheduler.add_job(send_tomorrow_weather, "cron", hour=21, minute=0)
     scheduler.start()
 
     await dp.start_polling(bot)
