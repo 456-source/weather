@@ -75,9 +75,9 @@ def format_weather(day_offset=0):
     all_desc = []
 
     if day_offset == 0:
-        text += "Сегодня в Йошкар-Оле погода следующая:\n"
+        text += "🌦Погода в Йошкар-Оле на сегодня:\n"
     else:
-        text += "Завтра в Йошкар-Оле погода будет следующая:\n"
+        text += "🌦Погода в Йошкар-Оле на завтра:\n"
 
     for i, time_str in enumerate(times):
         dt = datetime.fromisoformat(time_str)
@@ -91,7 +91,7 @@ def format_weather(day_offset=0):
             all_winds.append(wind)
             all_desc.append(desc)
 
-            text += f"{dt.hour}.00 - {temp}°C, ветер {wind} м/с, {desc}\n"
+            text += f"{dt.hour}.00: {temp}°C; ветер {wind} м/с; {desc}\n\n"
 
     if all_temps:
         avg_temp = round(statistics.mean(all_temps), 1)
@@ -129,3 +129,4 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
+
